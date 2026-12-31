@@ -1,0 +1,15 @@
+.pio/
+.vscode/
+*.pyc
+__pycache__/
+release/*.zip
+.DS_Store
+Thumbs.db
+*.zip
+*.mbtiles
+*.osm.pbf
+map_pack/
+map_pack_out/
+map_pack_prod/
+formal_map_pack/
+factory_input/
