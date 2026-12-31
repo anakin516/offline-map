@@ -1,0 +1,52 @@
+Project     : Offline Map
+Version     : V0.8.0
+Build date  : 2026-12-31 (clean public rebuild of V0.8.0)
+Hardware    : ESP32-S3 N16R8, ST7796S 480x320, FT6336U, TF SDMMC
+Pack format : offline-xyz-png-v1
+Map pack    : not included in this repository; see README.md for offline-xyz-png-v1 layout
+GPS input    : dual channel NMEA 0183 GGA/RMC: GNSS = UART GPIO21 (PG-131F), PHONE = BLE GATT notify / NUS write; bench SIM in 配置 page
+Location     : LocationManager (src/location_manager.*), modes PHONE / GNSS / AUTO (default AUTO, persisted in NVS offline_map/loc_mode)
+GPS dashboard: Page::GPS (FIX/STALE/NO FIX, source, mode, lat/lon, speed, course, altitude, satellites, HDOP, GPS UTC, PPS card)
+GPS config   : Page::GPS_CFG (关闭 / 串口 / 蓝牙 / 模拟, baud, BLE scan, device list)
+GPS PPS      : module PIN5 -> GPIO14, INPUT_PULL_DOWN + rising edge; interval stats, lock detection, UTC time sync (RTC UTC only from GNSS channel)
+GPX tracks   : V0.6 TrackManager (src/track_core.*, src/track_manager.*, src/track_page.cpp); bottom nav "轨迹"
+Waypoints    : V0.7 WaypointManager (src/waypoint_core.*, src/waypoint_manager.*):
+               - long-press on the map (~650 ms, < 5 px move) -> menu 保存为航点 / 开始导航到此处 / 取消; coordinate via existing
+                 screenToLonLat projection (screen -> world pixel -> WGS84)
+               - /sdcard/waypoints/waypoints.json (JSON, version 1); save = tmp file -> validate -> .bak swap (never destroys old file);
+                 corrupt file -> renamed .bad, empty list, no crash; up to 256 waypoints in PSRAM; loaded once at boot
+               - Waypoint{id, name, note, latitude, longitude, has_altitude + altitude (never faked 0), category, created_at UTC}
+               - categories HOME / PARKING / AIRPORT / FAVORITE / OTHER with distinct pin icons/colours
+               - Page::WAYPOINTS (bottom nav "航点"): new at current position, list scroll (6 rows), rename/note via on-screen ASCII keyboard,
+                 change category, delete (2-tap confirm), coords/altitude/created detail, start navigation
+               - map waypoint layer: pins above tracks/nav line, below GPS marker; tap pin -> info card (name/category/altitude/created/note/
+                 distance+bearing) with 导航至此 / 关闭
+Navigation   : V0.7 straight-line navigation (src/nav_core.*, src/navigation_manager.*, src/waypoint_page.cpp):
+               - Haversine distance + spherical initial bearing (current -> target); BEARING and GPS COURSE computed/shown separately;
+                 arrow = bearing - course when course available (up = travel direction), else absolute bearing (up = north)
+               - Page::NAV (Garmin handheld style): target name / state badge (IDLE / NO_FIX / NAVIGATING / ARRIVED) / FIX + source;
+                 large arrow + BEARING + COURSE; cards distance / speed / course / satellites; buttons 地图 / 退出导航 / 到达半径
+               - arrival radius default 30 m, cycles 30/50/100 m on NAV page (NVS nav_rad); needs 3 consecutive qualified 1 s samples
+                 (fresh FIX, hdop <= 5, sats >= 4 when reported); NO_FIX/STALE never counts and never uses stale position;
+                 ARRIVED never deletes the waypoint; re-arms only when clearly beyond radius*1.5 + 10 m
+               - target id persisted (NVS nav_tgt), restored on boot if waypoint exists; deleting the target stops navigation safely
+               - MAP page draws a dashed cyan line current position -> target (direction reference only, not a road route)
+Bottom nav   : 6 tabs: 地图 / 图层 / 轨迹 / 航点 / 收藏 / 设置 (kNavTabW = 80)
+UI           : Chinese bitmap subsets 14/18/24 px (tools/gen_font.py)
+BLE device   : Settings > 蓝牙设备连接; async scan/connect task; selected MAC saved in NVS, auto reconnect on boot
+Battery      : GPIO9 ADC x2.0, 4.18V=100%/3.30V=0%, optional GPIO2 CHRG; top-bar percent/status
+               hysteresis + 3 s confirmation latch (>=4.10 V -> EXT_POWER, <4.05 V for 3 s -> EXT_BATTERY); settings battery mode
+               auto / no-battery (NVS offline_map/bat_mode), settings info-line toggle button
+Map orientation: V0.8 Course Up / North Up (src/heading_filter.*, map_math ViewTransform):
+               - unified rotation-aware transform (world pixel -> screen: translate/scale then rotate; screen -> world inverse;
+                 rotated view rect -> world AABB for tiles; pan delta rotated) used by tiles, track overlay, waypoint pins,
+                 nav line, GPS marker, waypoint hit test and long-press inverse (viewScreenToLonLat)
+               - North Up (default, rot 0, unchanged fast path) / Course Up (rot = -smoothed GPS course; travel direction up)
+               - rotated tiles: unrotated world-AABB composite in a lazily allocated PSRAM layer (552x552, ~609 KB) followed by
+                 one pushImageRotateZoom blit -> no seams; falls back to North Up if allocation fails
+               - heading smoothing: unit-vector EMA on the angle domain (359<->0 no jump, tau 0.7 s, alpha<=0.6)
+               - low-speed anti-jitter: hysteresis enter 1.5 km/h / exit 0.5 km/h, heading frozen while not moving
+               - no heading policy: never acquired -> stay North Up; low speed/short loss -> freeze last heading (<=5 s);
+                 course/fix lost > 5 s -> ease back to north (hasHeading=false afterwards)
+               - MAP top-left toggle button 北朝上/航向上 (NVS offline_map/rot_mode) + amber status chip; map rotation eased (tau 0.35 s)
+Heartbeat    : [HB] gps/fix/sat + pps + loc + trk + wp/nav + orient line (mode/rot/heading/has/moving/frozen/fallback/layer)
