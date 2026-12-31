@@ -1,0 +1,45 @@
+{
+  "format": "offline-xyz-png-v1",
+  "name": "Shijiazhuang OSM Offline Map",
+  "name_short": "Shijiazhuang OSM",
+  "data_kind": "osm_offline_render",
+  "demo": false,
+  "scheme": "xyz",
+  "projection": "web_mercator",
+  "tile_size": 256,
+  "tile_format": "png",
+  "path_template": "osm/{z}/{x}/{y}.png",
+  "bounds": {
+    "west": 113.3,
+    "south": 37.4,
+    "east": 115.5,
+    "north": 38.9
+  },
+  "zoom": { "min": 8, "max": 16 },
+  "default_view": { "lon": 114.5149, "lat": 38.0428, "zoom": 12 },
+  "regions": [
+    {
+      "id": "full",
+      "bounds": { "west": 113.3, "south": 37.4, "east": 115.5, "north": 38.9 },
+      "zoom": { "min": 8, "max": 14 }
+    },
+    {
+      "id": "city_detail",
+      "bounds": { "west": 113.7, "south": 37.7, "east": 114.9, "north": 38.4 },
+      "zoom": { "min": 15, "max": 16 }
+    }
+  ],
+  "layers": [
+    {
+      "id": "osm",
+      "name": "OSM Raster",
+      "type": "xyz_png",
+      "path": "osm",
+      "active": true
+    }
+  ],
+  "attribution": "\u00a9 OpenStreetMap contributors (ODbL 1.0)",
+  "attribution_short": "\u00a9 OpenStreetMap contributors",
+  "license": "OpenStreetMap data \u00a9 OpenStreetMap contributors, ODbL 1.0; replace with the raster style/data license actually used.",
+  "source_note": "Example only. Replace with real offline renderer/style/version and source extract date."
+}
